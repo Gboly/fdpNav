@@ -1422,7 +1422,10 @@ const DEMO_PIN = "1234";
 const personId = n => n.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
 const LEAD_ID = personId(LEAD_NAME);
 const USERS = {};
-const addPerson = name => (USERS[personId(name)] ||= { id: personId(name), name, email: "", lead: false, roles: [] });
+// Company email format: firstname.lastname@sahara-group.com (hyphens in surnames are kept)
+const EMAIL_DOMAIN = "sahara-group.com";
+const emailOf = name => name.trim().toLowerCase().split(/\s+/).join(".") + "@" + EMAIL_DOMAIN;
+const addPerson = name => (USERS[personId(name)] ||= { id: personId(name), name, email: emailOf(name), lead: false, roles: [] });
 addPerson(LEAD_NAME).lead = true;
 const DEPT_PEOPLE = {}, DEPT_HEAD = {};
 Object.entries(TEAM_NAMES).forEach(([code, names]) => {
@@ -2933,7 +2936,7 @@ function renderTeams() {
     <div class="page-header"><div>
       <div class="eyebrow">PEOPLE</div>
       <h1>${isLead() ? "Project Teams" : "My Team"}</h1>
-      <p class="sub">Department heads can reassign work in Deliverables &amp; Tracker. Email addresses have not been provided yet.</p>
+      <p class="sub">Department heads can reassign work in Deliverables &amp; Tracker.</p>
     </div></div>
     ${visibleDepts().map(d => {
       const ppl = DEPT_PEOPLE[d.code];
