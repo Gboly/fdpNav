@@ -2967,21 +2967,30 @@ function renderLogin() {
     <div class="eyebrow">OKI-OZIENGBE FDP</div>
     <h2>Sign in to FDP Navigator</h2>
     <div class="small">You will see only your own department(s). The FDP Lead sees all.</div>
-    <label for="liUser">Name</label>
-    <select id="liUser">${Object.values(USERS).sort((a, b) => a.name.localeCompare(b.name)).map(u => {
-      const roles = (u.lead ? ["FDP Lead"] : []).concat(u.roles.map(r => `${r.role === "head" ? "Head" : "Member"}, ${r.dept}`));
-      return `<option value="${u.id}">${escapeHtml(u.name)} (${escapeHtml(roles.join("; "))})</option>`;
-    }).join("")}</select>
+    <label for="liDept">Department</label>
+    <select id="liDept"><option value="LEAD">Overall FDP Lead</option>${DATA.departments.map(d => `<option value="${d.code}">${escapeHtml(d.name)}</option>`).join("")}</select>
+    <label for="liUser">Name</label><select id="liUser"></select>
     <label for="liPin">PIN</label><input id="liPin" type="password" inputmode="numeric" autocomplete="off">
     <div class="loginerr" id="liErr"></div>
     <button class="btn primary" type="submit">Sign in</button>
     <div class="small" style="margin-top:12px">Demonstration sign-in: the PIN for everyone is <b>${DEMO_PIN}</b>.</div>
   </form>`;
-  const user = box.querySelector("#liUser");
+  const dept = box.querySelector("#liDept"), user = box.querySelector("#liUser");
+  // Each person has one sign-in; they appear under every department they belong to
+  const fill = () => {
+    const code = dept.value;
+    let list;
+    if (code === "LEAD") list = [[LEAD_ID, ROLE_LABEL.lead]];
+    else if (!hasHead(code)) list = [[LEAD_ID, `${ROLE_LABEL.lead}, acting head`]];
+    else list = DEPT_PEOPLE[code].map(id => [id, id === DEPT_HEAD[code] ? ROLE_LABEL.head : ROLE_LABEL.member]);
+    user.innerHTML = list.map(([id, label]) => `<option value="${id}">${escapeHtml(userName(id))} (${escapeHtml(label)})</option>`).join("");
+  };
+  dept.addEventListener("change", fill);
+  fill();
   box.querySelector("#loginForm").addEventListener("submit", e => {
     e.preventDefault();
     if (box.querySelector("#liPin").value !== DEMO_PIN) { box.querySelector("#liErr").textContent = "Wrong PIN."; return; }
-    signIn(user.value);
+    signIn(user.value, dept.value === "LEAD" ? "ALL" : dept.value);
   });
 }
 function resetView() {
@@ -2990,11 +2999,13 @@ function resetView() {
   document.getElementById("app").innerHTML = "";
   document.getElementById("nav").innerHTML = "";
 }
-function signIn(id) {
+function signIn(id, ctx) {
   currentUser = id;
-  currentCtx = contextsFor(id)[0];
+  // open in the department chosen at sign-in; the Lead opens unassigned departments from the all-departments view
+  currentCtx = contextsFor(id).includes(ctx) ? ctx : contextsFor(id)[0];
   try { sessionStorage.setItem("oki_person", id); sessionStorage.setItem("oki_ctx", currentCtx); } catch (e) {}
   resetView();
+  if (ctx && ctx !== "ALL" && !hasHead(ctx)) { page = "dept"; deptFilter = ctx; }
   render();
   window.scrollTo(0, 0);
 }
